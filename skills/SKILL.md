@@ -1,104 +1,87 @@
 ---
-name: sift
+name: sift-agent
 description: |
   In-process SearXNG search + crawl4ai page-fetch CLI that prints LLM-friendly JSON.
   Use this skill whenever you need to:
-  - Search the web for current information (sift search)
-  - Fetch readable page content from URLs (sift fetch)
-  - Synthesize search results into a cited summary (sift synthesize, sift search --summary)
-  - Describe images via a vision LLM (sift describe)
-  - Run a multi-step deep research loop (sift research)
+  - Search the web for current information (sift-agent search)
+  - Fetch readable page content from URLs (sift-agent fetch)
+  - Synthesize search results into a cited summary (sift-agent synthesize, sift-agent search --summary)
+  - Describe images via a vision LLM (sift-agent describe)
   - Pipe search results into fetch, fetch into synthesize, or chain all three
-  - Manage the on-disk cache (sift cache stats/clear)
+  - Manage the on-disk cache (sift-agent cache stats/clear)
   - Configure an LLM/VLM endpoint via SIFT_LLM_HOST/SIFT_LLM_MODEL env vars
   
   Make sure to use this skill whenever the user mentions web search, page fetching,
-  content extraction, research, web scraping, crawling, LLM synthesis of search results,
-  image description via VLM, or SearXNG — even if they don't explicitly name "sift".
-  Sift is the successor to websearch-mcp and replaces it entirely.
+  content extraction, web scraping, crawling, LLM synthesis of search results,
+  image description via VLM, or SearXNG — even if they don't explicitly name "sift-agent".
 compatibility: |
-  Requires `uv`, Python >=3.12, and the sift project checkout.
-  All output is JSON (or --pretty text) to stdout; logs go to a rotating file.
+  Requires `uv`, Python >=3.12, and the sift-agent project checkout.
+  All output is JSON to stdout; logs go to a rotating file.
 ---
 
-# sift — in-process web search + fetch + research CLI
+# sift-agent — in-process web search + fetch CLI for AI agents
 
 ## What it is
 
-`sift` is a **Typer-based CLI** that runs [SearXNG](https://github.com/searxng/searxng) search and [crawl4ai](https://github.com/unclecode/crawl4ai) page-fetch **in-process** (no server, no port, no Docker) and prints **LLM-friendly JSON** to stdout. Every command is a composable pipeline stage — pipe search results into fetch, fetch into synthesize, or chain all three with `--summary`.
-
-The `research` subcommand runs a **Vane-style multi-step research loop** with planning, embedding-based relevance ranking, optional deep scrape+extract, and a streaming synthesis writer — all in-process.
+`sift-agent` is a **Typer-based CLI** that runs [SearXNG](https://github.com/searxng/searxng) search and [crawl4ai](https://github.com/unclecode/crawl4ai) page-fetch **in-process** (no server, no port, no Docker) and prints **LLM-friendly JSON** to stdout. Every command is a composable pipeline stage — pipe search results into fetch, fetch into synthesize, or chain all three with `--summary`.
 
 ## Quick start
 
 ```sh
 # Search the web
-sift search "your query"
+sift-agent search "your query"
 
 # Search and fetch full page content
-sift search "query" --fetch --fetch-top 5
+sift-agent search "query" --fetch --fetch-top 5
 
 # Chain search → fetch → LLM synthesis
-sift search "query" --summary
+sift-agent search "query" --summary
 
 # Fetch pages from URLs
-sift fetch https://example.com
+sift-agent fetch https://example.com
 
 # Pipe search into fetch into synthesize
-sift search "query" | sift fetch | sift synthesize "your question"
-
-# Deep research loop (multi-query, embedding-ranked)
-sift research "your research question"
-
-# Interactive research with TUI
-sift research "question" --tui
+sift-agent search "query" | sift-agent fetch | sift-agent synthesize "your question"
 
 # Describe an image via VLM
-sift describe ./photo.jpg --vlm
+sift-agent describe ./photo.jpg --vlm
 ```
 
 ## Command tree
 
 | Command | Subcommand | What it does |
 |---------|-----------|--------------|
-| `sift search` | | Run SearXNG search, print JSON results |
+| `sift-agent search` | | Run SearXNG search, print JSON results |
 | | `--fetch` | Also fetch full page markdown for top results |
 | | `--summary` | Chain search → fetch → LLM synthesis |
 | | `--allow` / `--block` | Domain suffix filters |
-| `sift fetch` | | Fetch full-page markdown via crawl4ai |
+| `sift-agent fetch` | | Fetch full-page markdown via crawl4ai |
 | | `--prompt` | Post-extraction LLM pass per page |
-| `sift synthesize` | | LLM summary from piped search/fetch JSON |
-| `sift describe` | | Image description via VLM |
-| `sift cache` | `stats` | Show cache entry count and size |
+| `sift-agent synthesize` | | LLM summary from piped search/fetch JSON |
+| `sift-agent describe` | | Image description via VLM |
+| `sift-agent cache` | `stats` | Show cache entry count and size |
 | | `clear` | Delete all cache entries |
-| `sift research` | | Vane-style deep research loop |
-| | `--tui` | Interactive Rich Live mode with follow-up REPL |
-| | `--stream` | NDJSON event stream for programmatic consumers |
-| | `--mode` | `speed` / `balanced` / `quality` |
 
 ## When to use each command
 
-- **`sift search`** — User needs current web info. Always prefer over relying on your training data.
-- **`sift search --fetch`** — User needs full article text, not just snippets.
-- **`sift search --summary`** — User wants a synthesized answer with citations from web sources.
-- **`sift fetch`** — User has URLs and wants readable markdown content.
-- **`sift fetch --prompt`** — User wants per-page LLM analysis (extract author, date, key claims).
-- **`sift synthesize`** — User wants an LLM to summarize piped search/fetch results.
-- **`sift describe --vlm`** — User wants a VLM to describe an image.
-- **`sift research`** — User needs deep multi-angle research on a complex question.
-- **`sift research --tui`** — Interactive research session with live streaming and follow-ups.
-- **`sift cache stats`** / **`sift cache clear`** — Manage the on-disk cache.
+- **`sift-agent search`** — User needs current web info. Always prefer over relying on your training data.
+- **`sift-agent search --fetch`** — User needs full article text, not just snippets.
+- **`sift-agent search --summary`** — User wants a synthesized answer with citations from web sources.
+- **`sift-agent fetch`** — User has URLs and wants readable markdown content.
+- **`sift-agent fetch --prompt`** — User wants per-page LLM analysis (extract author, date, key claims).
+- **`sift-agent synthesize`** — User wants an LLM to summarize piped search/fetch results.
+- **`sift-agent describe --vlm`** — User wants a VLM to describe an image.
+- **`sift-agent cache stats`** / **`sift-agent cache clear`** — Manage the on-disk cache.
 
 ## Architecture
 
 ```mermaid
 flowchart TB
-    subgraph CLI["sift CLI (Typer)"]
+    subgraph CLI["sift-agent CLI (Typer)"]
         direction TB
         CMD1["search ──► fetch ──► synthesize"]
-        CMD2["research (plan → search → embed → scrape → write)"]
-        CMD3["describe (image → VLM → description)"]
-        CMD4["cache (stats / clear)"]
+        CMD2["describe (image → VLM → description)"]
+        CMD3["cache (stats / clear)"]
     end
 
     subgraph Modules["Internal modules"]
@@ -124,7 +107,7 @@ Key architectural principles:
 
 ## LLM configuration
 
-All LLM-touching commands (`--summary`, `synthesize`, `describe`, `research`, `fetch --prompt`) use the same flag bundle with `SIFT_LLM_*` env-var fallbacks:
+All LLM-touching commands (`--summary`, `synthesize`, `describe`, `fetch --prompt`) use the same flag bundle with `SIFT_LLM_*` env-var fallbacks:
 
 | Flag | Env var | Notes |
 |------|---------|-------|
@@ -132,14 +115,6 @@ All LLM-touching commands (`--summary`, `synthesize`, `describe`, `research`, `f
 | `--llm-apikey KEY` | `SIFT_LLM_APIKEY` | Use `-` for local endpoints |
 | `--llm-model NAME` | `SIFT_LLM_MODEL` | Model identifier |
 | `--vlm` | `SIFT_VLM=1` | Assert vision capability (required by `describe`) |
-
-For `research`, embeddings are configured separately:
-
-| Flag | Env var |
-|------|---------|
-| `--embed-base-url` | `SIFT_EMBED_BASE_URL` |
-| `--embed-api-key` | `SIFT_EMBED_API_KEY` |
-| `--embed-model` | `SIFT_EMBED_MODEL` |
 
 ## Exit codes
 
@@ -150,7 +125,7 @@ For `research`, embeddings are configured separately:
 | `2` | Internal / init error (settings missing, LLM not configured, no stdin) |
 | `3` | crawl4ai not importable |
 
-`search --fetch` and `research` never demote exit code on fetch/LLM failures; errors appear in `fetch_errors[]` / `errors[]`.
+`search --fetch` never demotes exit code on fetch/LLM failures; errors appear in `fetch_errors[]`.
 
 ## Reference files
 
@@ -158,5 +133,4 @@ For detailed documentation on each subsystem, see:
 
 - **[references/commands.md](references/commands.md)** — Full command reference: all flags, options, usage examples
 - **[references/schemas.md](references/schemas.md)** — JSON output schemas for every command
-- **[references/research-loop.md](references/research-loop.md)** — Research loop architecture: modes, actions, embedding pipeline, writer
 - **[references/install.md](references/install.md)** — Installation, dev setup, environment variables

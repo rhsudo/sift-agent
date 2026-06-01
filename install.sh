@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Install sift as a thin wrapper on PATH that delegates to `uv run`
+# Install sift-agent as a thin wrapper on PATH that delegates to `uv run`
 # from this checkout. Editable by construction — edits in src/ take
 # effect on the next invocation.
 #
 # Usage:
-#   ./install.sh                 # installs to $HOME/.local/bin/sift
-#   ./install.sh ~/bin/sift      # custom target path
+#   ./install.sh                 # installs to $HOME/.local/bin/sift-agent
+#   ./install.sh ~/bin/sift-agent      # custom target path
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TARGET="${1:-$HOME/.local/bin/sift}"
+TARGET="${1:-$HOME/.local/bin/sift-agent}"
 MIN_UV="0.11.3"
 
 if ! command -v uv >/dev/null 2>&1; then
@@ -30,13 +30,13 @@ mkdir -p "$(dirname "$TARGET")"
 echo "==> writing wrapper to $TARGET"
 cat > "$TARGET" <<EOF
 #!/usr/bin/env bash
-exec uv run --project "$REPO_DIR" sift "\$@"
+exec uv run --project "$REPO_DIR" sift-agent "\$@"
 EOF
 chmod +x "$TARGET"
 
 case ":$PATH:" in
   *":$(dirname "$TARGET"):"*) ;;
-  *) echo "note: $(dirname "$TARGET") is not on PATH — add it to your shell rc to invoke 'sift' directly." ;;
+  *) echo "note: $(dirname "$TARGET") is not on PATH — add it to your shell rc to invoke 'sift-agent' directly." ;;
 esac
 
 echo "==> done. Try: $TARGET --help"

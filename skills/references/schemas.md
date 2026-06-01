@@ -1,6 +1,6 @@
-# sift JSON output schemas
+# sift-agent JSON output schemas
 
-## sift search output
+## sift-agent search output
 
 ```jsonc
 {
@@ -61,7 +61,7 @@ When LLM fails: `"summary": null, "llm_error": "LLM not configured: missing --ll
 
 ---
 
-## sift fetch output
+## sift-agent fetch output
 
 ```jsonc
 {
@@ -110,7 +110,7 @@ When LLM fails: `"summary": null, "llm_error": "LLM not configured: missing --ll
 
 ---
 
-## sift synthesize output
+## sift-agent synthesize output
 
 ```jsonc
 {
@@ -129,7 +129,7 @@ When LLM fails: `"summary": null, "llm_error": "LLM not configured: missing --ll
 
 ---
 
-## sift describe output
+## sift-agent describe output
 
 ```jsonc
 {
@@ -154,7 +154,7 @@ On failure:
 
 ---
 
-## sift cache output
+## sift-agent cache output
 
 ### `cache stats`
 
@@ -171,74 +171,3 @@ On failure:
 ```jsonc
 { "removed": 12 }
 ```
-
----
-
-## sift research output
-
-### Default JSON mode
-
-```jsonc
-{
-  "query": "tenacity vs avoidance",
-  "mode": "balanced",
-  "actions": [
-    {
-      "name": "plan",
-      "args": { "plan": "Searching for comparisons..." },
-      "type": "plan_reasoning",
-      "data": { "plan": "Searching for comparisons..." }
-    },
-    {
-      "name": "search",
-      "args": { "queries": ["tenacity vs avoidance python comparison", ...] },
-      "type": "search_results",
-      "data": {
-        "results": [
-          {
-            "url": "https://example.com",
-            "title": "Comparison",
-            "content": "full content or snippet",
-            "similarity": 0.89
-          }
-        ]
-      }
-    }
-  ],
-  "sources": [
-    {
-      "url": "https://example.com",
-      "title": "Comparison",
-      "content": "deduped merged content",
-      "similarity": 0.89
-    }
-  ],
-  "synthesis": "# Comparison\n\nTenacity and avoidance... [1] ... [2] ...",
-  "usage": { "prompt": 1234, "completion": 567, "total": 1801 },
-  "errors": []
-}
-```
-
-### Stream mode (NDJSON)
-
-One JSON object per line, each with `type` and `data`:
-
-```jsonc
-{"type": "init", "data": {"query": "...", "mode": "balanced", "max_iter": 6}}
-{"type": "plan", "data": {"plan": "Searching for..."}}
-{"type": "search", "data": {"queries": ["q1", "q2"]}}
-{"type": "search_results", "data": {"count": 15, "queries": ["q1", "q2"]}}
-{"type": "reading", "data": {"urls": ["https://..."]}}
-{"type": "extracted", "data": {"url": "https://...", "facts": "..."}}
-{"type": "response", "data": {"delta": "The CFS scheduler..."}}  // incremental writer output
-{"type": "sources", "data": {"sources": [...]}}
-{"type": "done", "data": {"finished": true, "iters": 4}}
-{"type": "error", "data": {"stage": "search", "query": "q", "error": "..."}}
-```
-
-### TUI mode
-
-Renders in the terminal using Rich. Shows:
-- Action log (plan, search, results, reading, extracted, errors, done)
-- Live-updating markdown synthesis
-- Follow-up REPL after research completes

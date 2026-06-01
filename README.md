@@ -1,4 +1,4 @@
-# sift
+# sift-agent
 
 A Typer-based command-line interface that runs **SearXNG** searches and
 **crawl4ai** page-fetches **in-process** and prints LLM-friendly JSON to
@@ -13,19 +13,13 @@ all from one shell pipeline.
 
 ## Install
 
-From a public repo:
-
-```sh
-uv tool install git+https://<your-public-repo-url>
-```
-
 From a local checkout (the supported path while `searxng` and `crawl4ai`
 are pinned as sibling editable sources):
 
 ```sh
-cd sift
-./install.sh                       # → ~/.local/bin/sift (default)
-./install.sh ~/bin/sift             # or a custom target
+cd sift-agent
+./install.sh                           # → ~/.local/bin/sift-agent (default)
+./install.sh ~/bin/sift-agent           # or a custom target
 ```
 
 `install.sh` runs `uv sync` to build the project venv and drops a thin
@@ -35,8 +29,8 @@ wrapper on your PATH that delegates to `uv run --project <repo>`. Edits to
 If you'd rather not install on PATH, you can always invoke through uv:
 
 ```sh
-cd sift && uv sync
-uv run sift --help
+cd sift-agent && uv sync
+uv run sift-agent --help
 ```
 
 `uv tool install -e .` is **not** recommended for this stack: it doesn't
@@ -58,18 +52,17 @@ already-correct `uv sync` environment.
 For a hermetic dev loop without installing on PATH:
 
 ```sh
-cd sift
+cd sift-agent
 uv sync
-uv run sift --help
+uv run sift-agent --help
 ```
 
 ## Usage
 
 ```sh
-sift search "your query"
-sift search "linux" --engines duckduckgo,wikipedia
-sift search "linux" --category it --page 2
-sift search "linux" --pretty             # human-readable text
+sift-agent search "your query"
+sift-agent search "linux" --engines duckduckgo,wikipedia
+sift-agent search "linux" --category it --page 2
 ```
 
 ### All options
@@ -85,7 +78,6 @@ sift search "linux" --pretty             # human-readable text
 | `--settings PATH` | bundled `data/settings.yml` | overrides `$SEARXNG_SETTINGS_PATH` |
 | `--log-file PATH` | `$XDG_STATE_HOME/sift/sift.log` | rotated, 1 MB × 3 |
 | `--verbose` | off | raises file log level to DEBUG |
-| `--pretty` | off | numbered text instead of JSON |
 
 ## JSON output schema
 
@@ -119,19 +111,19 @@ Empty collections are always present as `[]` — never omitted, never `null`.
 
 ## `fetch` — full-text via crawl4ai
 
-`sift fetch` runs result URLs through [crawl4ai](https://github.com/unclecode/crawl4ai)
+`sift-agent fetch` runs result URLs through [crawl4ai](https://github.com/unclecode/crawl4ai)
 **in-process** (no Docker, no port) and returns the readable page body
 ("fit markdown") for each URL.
 
 ```sh
 # URLs as args
-sift fetch https://en.wikipedia.org/wiki/Linux
+sift-agent fetch https://en.wikipedia.org/wiki/Linux
 
 # URL list on stdin (blank lines and `# comments` are ignored)
-echo "https://example.com" | sift fetch
+echo "https://example.com" | sift-agent fetch
 
 # Pipe straight from a search
-sift search "linux" --engines wikipedia | sift fetch
+sift-agent search "linux" --engines wikipedia | sift-agent fetch
 ```
 
 When stdin is the JSON output of `search`, the original `title`, `engine`,
@@ -141,7 +133,7 @@ the new `markdown` and `filter` fields per result.
 ### Inline fetch on `search`
 
 ```sh
-sift search "linux" --engines wikipedia --fetch --fetch-top 3
+sift-agent search "linux" --engines wikipedia --fetch --fetch-top 3
 ```
 
 Embeds `markdown` and `filter` directly into the existing `results[]`. Items
@@ -156,7 +148,6 @@ always added when `--fetch` is set.
 | `--timeout SECONDS` | `20.0` | per-URL timeout |
 | `--filter {fit,raw,bm25,llm}` | `fit` | `fit` = PruningContentFilter (readability) |
 | `--query STR` | _(none)_ | required for `bm25`/`llm`; for `search --fetch` defaults to the search query |
-| `--pretty` | off | human-readable instead of JSON |
 | `--log-file PATH` | `$XDG_STATE_HOME/sift/sift.log` | rotated, 1 MB × 3 |
 | `--verbose` | off | raises file log level to DEBUG |
 
@@ -203,10 +194,8 @@ SEARXNG_CLI_LIVE_CRAWL=1 uv run pytest -k live
 
 ## LLM features
 
-sift is the successor to [`websearch-mcp`](https://github.com/<user>/websearch-mcp):
-the same OpenAI-compatible LLM/VLM features, exposed as composable CLI stages
-instead of MCP tools. There is no config file — every LLM-touching command
-takes the same flag bundle (with `SIFT_LLM_*` env vars as fallbacks):
+Every LLM-touching command takes the same flag bundle (with `SIFT_LLM_*` env
+vars as fallbacks):
 
 | Flag | Env var | Notes |
 | --- | --- | --- |
@@ -215,17 +204,17 @@ takes the same flag bundle (with `SIFT_LLM_*` env vars as fallbacks):
 | `--llm-model NAME` | `SIFT_LLM_MODEL` | model identifier the endpoint exposes |
 | `--vlm` | `SIFT_VLM=1` | per-invocation assertion that the configured model has vision; required by `describe` |
 
-LLM failures are **soft** for `search --summary` and `sift synthesize`: the
+LLM failures are **soft** for `search --summary` and `sift-agent synthesize`: the
 search/fetch payload is still emitted, with `summary: null` and a
-`llm_error` string. Exit code is `0`. `sift describe` likewise exits `0` on
+`llm_error` string. Exit code is `0`. `sift-agent describe` likewise exits `0` on
 LLM failure with `success: false`. Hard exit code `2` is reserved for
 missing/invalid LLM config.
 
 ### `synthesize` — cited summary from piped sources
 
 ```sh
-sift search "linux kernel scheduler" --fetch --fetch-top 5 \
-  | sift synthesize "explain the CFS scheduler"
+sift-agent search "linux kernel scheduler" --fetch --fetch-top 5 \
+  | sift-agent synthesize "explain the CFS scheduler"
 ```
 
 Reads search-JSON **or** fetch-JSON on stdin. When only `content` (snippet)
@@ -245,7 +234,7 @@ model was working from synopses.
 ### `search --summary` — one-shot search → fetch → synthesize
 
 ```sh
-sift search "what is HTTP/3" --summary
+sift-agent search "what is HTTP/3" --summary
 ```
 
 Chains the same pipeline in a single invocation. Same LLM flags as above.
@@ -256,8 +245,8 @@ Repeatable. Suffix-match against the URL host (so `wikipedia.org` matches
 `en.wikipedia.org` but **not** `notwikipedia.org`):
 
 ```sh
-sift search "python releases" --allow python.org --allow wikipedia.org
-sift search "open source" --block reddit.com --block twitter.com
+sift-agent search "python releases" --allow python.org --allow wikipedia.org
+sift-agent search "open source" --block reddit.com --block twitter.com
 ```
 
 `--allow` is applied first (inclusion); `--block` then excludes from the
@@ -270,7 +259,7 @@ result. Raw `markdown` is preserved; the LLM's output is attached as
 `processed_markdown`:
 
 ```sh
-sift fetch https://example.com/article --prompt "extract author, date, key claims"
+sift-agent fetch https://example.com/article --prompt "extract author, date, key claims"
 ```
 
 This is **independent** of `--filter llm`: the filter shapes what
@@ -280,10 +269,10 @@ came out.
 ### `describe` — image description via VLM
 
 ```sh
-sift describe ./photo.jpg --vlm
-sift describe "data:image/png;base64,..." --vlm
-sift describe "https://example.com/img.png" --vlm
-sift describe "<base64 string>" --vlm
+sift-agent describe ./photo.jpg --vlm
+sift-agent describe "data:image/png;base64,..." --vlm
+sift-agent describe "https://example.com/img.png" --vlm
+sift-agent describe "<base64 string>" --vlm
 ```
 
 Accepts a file path, http(s) URL, data URL, or raw base64. Format validation
@@ -303,28 +292,14 @@ is via magic bytes (PNG, JPEG, GIF, WebP). A 10 MB default cap is enforced
 
 ### Cache
 
-sift maintains an on-disk cache at `$XDG_CACHE_HOME/sift/`. `search`
+sift-agent maintains an on-disk cache at `$XDG_CACHE_HOME/sift/`. `search`
 responses are cached by default; pass `--no-cache` to bypass, `--cache-ttl 0`
 to keep entries forever, or use the `cache` subcommand:
 
 ```sh
-sift cache stats          # { "root": "...", "entries": 12, "bytes": 48213 }
-sift cache clear          # { "removed": 12 }
+sift-agent cache stats          # { "root": "...", "entries": 12, "bytes": 48213 }
+sift-agent cache clear          # { "removed": 12 }
 ```
-
-## Migration from `websearch-mcp`
-
-The MCP server is deprecated. The mapping is:
-
-| websearch-mcp tool | sift equivalent |
-| --- | --- |
-| `web_search` | `sift search` (plus `--summary`, `--allow`, `--block`) |
-| `webfetch` | `sift fetch` (plus `--prompt`) |
-| `synthesize_search_results` | `sift synthesize` |
-| `image_description` | `sift describe --vlm` |
-
-Once you've cut over, **archive the `websearch-mcp` repo** on GitHub — this
-step is manual.
 
 ## Exit codes
 
@@ -345,7 +320,7 @@ location follows the XDG Base Directory spec:
 ## Smoke test
 
 ```sh
-uv run sift search "site:wikipedia.org Linux" --engines wikipedia \
+uv run sift-agent search "site:wikipedia.org Linux" --engines wikipedia \
   | jq '.results | length'   # → ≥ 1
 ```
 

@@ -1,4 +1,4 @@
-# sift — installation and setup
+# sift-agent — installation and setup
 
 ## Prerequisites
 
@@ -11,9 +11,9 @@
 ### From a local checkout (recommended)
 
 ```sh
-cd sift
-./install.sh                       # → ~/.local/bin/sift (default)
-./install.sh ~/bin/sift             # or a custom target path
+cd sift-agent
+./install.sh                           # → ~/.local/bin/sift-agent (default)
+./install.sh ~/bin/sift-agent           # or a custom target path
 ```
 
 `install.sh` runs `uv sync` to build the project venv and drops a thin wrapper script on PATH that delegates to `uv run --project <repo>`. Edits to `src/sift/*.py` take effect on the next invocation — no reinstall step.
@@ -29,15 +29,15 @@ uv tool install git+https://<repo-url>
 ### Without installing on PATH
 
 ```sh
-cd sift
+cd sift-agent
 uv sync
-uv run sift --help
+uv run sift-agent --help
 ```
 
 ## Project structure
 
 ```
-sift/
+sift-agent/
 ├── src/sift/
 │   ├── cli.py           # Typer entry point (all commands)
 │   ├── runner.py        # In-process SearXNG search
@@ -49,15 +49,9 @@ sift/
 │   ├── synthesize.py    # Search/fetch synthesis
 │   ├── images.py        # Image source resolution
 │   ├── inputs.py        # stdin URL resolution
-│   ├── pretty.py        # Human-readable text renderer
 │   ├── cache.py         # On-disk cache
 │   ├── bootstrap.py     # Logging + settings init
 │   ├── data/settings.yml  # Bundled SearXNG settings
-│   └── research/        # Deep research loop
-│       ├── loop.py, actions.py, prompts.py
-│       ├── embeddings.py, embed_config.py
-│       ├── utils.py, events.py
-│       ├── writer.py, tui.py
 ├── tests/               # Pytest test suite
 ├── pyproject.toml       # Project config, deps, build
 ├── uv.lock              # Locked dependency versions
@@ -70,20 +64,11 @@ sift/
 
 | Variable | Required by | Notes |
 |----------|-------------|-------|
-| `SIFT_LLM_HOST` | synthesize, describe, research, --summary, --prompt | OpenAI-compatible base URL |
+| `SIFT_LLM_HOST` | synthesize, describe, --summary, --prompt | OpenAI-compatible base URL |
 | `SIFT_LLM_APIKEY` | Same as above | Use `unused` or `-` for local endpoints |
 | `SIFT_LLM_MODEL` | Same as above | Model identifier |
 | `SIFT_VLM=1` | describe | Assert vision capability |
 | `SIFT_LLM_TIMEOUT` | (optional) | Default 3600s (1 hour) |
-
-### Embedding configuration
-
-| Variable | Required by | Notes |
-|----------|-------------|-------|
-| `SIFT_EMBED_BASE_URL` | research | OpenAI-compatible embeddings endpoint |
-| `SIFT_EMBED_API_KEY` | research | API key |
-| `SIFT_EMBED_MODEL` | research | Embedding model name |
-| `SIFT_EMBED_TIMEOUT` | (optional) | Default 600s |
 
 ### Other
 
@@ -105,7 +90,7 @@ The wrapper-script approach (`install.sh`) sidesteps both by reusing the project
 
 ## Editable development
 
-Since sift pins `searxng` and `crawl4ai` as editable sibling sources (in `[tool.uv.sources]`), you can edit either dependency and see changes immediately:
+Since sift-agent pins `searxng` and `crawl4ai` as editable sibling sources (in `[tool.uv.sources]`), you can edit either dependency and see changes immediately:
 
 ```sh
 # Edit searxng code
@@ -114,7 +99,7 @@ vim ../searxng/searx/search/__init__.py
 # Edit crawl4ai code
 vim ../crawl4ai/crawl4ai/async_webcrawler.py
 
-# Changes take effect on next `sift` invocation — no rebuild needed
+# Changes take effect on next `sift-agent` invocation — no rebuild needed
 ```
 
 ## Testing
@@ -147,4 +132,4 @@ Search responses are cached on-disk at `$XDG_CACHE_HOME/sift/` (defaults to `~/.
 - Default TTL: 3600 seconds (1 hour)
 - `--cache-ttl 0` disables expiration
 - `--no-cache` bypasses read and write
-- `sift cache stats` / `sift cache clear` for management
+- `sift-agent cache stats` / `sift-agent cache clear` for management

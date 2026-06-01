@@ -14,7 +14,7 @@ def test_search_help():
     r = CliRunner().invoke(app, ["search", "--help"])
     assert r.exit_code == 0
     assert "--engines" in r.stdout
-    assert "--pretty" in r.stdout
+    assert "--pretty" not in r.stdout
     assert "--summary" in r.stdout
     assert "--allow" in r.stdout
     assert "--block" in r.stdout
