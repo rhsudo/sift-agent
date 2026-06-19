@@ -11,6 +11,11 @@ all from one shell pipeline.
   `$XDG_STATE_HOME/sift/sift.log`); stdout is reserved for
   the result.
 
+> **Authoritative spec:** [`SPEC.md`](./SPEC.md) is the system-of-record.
+> This README is a user-facing summary; if they disagree, SPEC.md wins
+> and the README is wrong. Any change to command surface, JSON schemas,
+> exit codes, or boundaries must update SPEC.md in the same PR.
+
 ## Install
 
 From a local checkout (the supported path while `searxng` and `crawl4ai`

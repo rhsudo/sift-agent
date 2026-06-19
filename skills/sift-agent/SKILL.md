@@ -21,6 +21,12 @@ compatibility: |
 
 # sift-agent — in-process web search + fetch CLI for AI agents
 
+> **Authoritative spec:** [`SPEC.md`](../../../SPEC.md) is the
+> system-of-record. This skill is a one-screen summary; if the two
+> disagree, SPEC.md wins and this file is wrong. Any change to command
+> surface, JSON schemas, exit codes, or boundaries must update SPEC.md in
+> the same change.
+
 ## What it is
 
 `sift-agent` is a **Typer-based CLI** that runs [SearXNG](https://github.com/searxng/searxng) search and [crawl4ai](https://github.com/unclecode/crawl4ai) page-fetch **in-process** (no server, no port, no Docker) and prints **LLM-friendly JSON** to stdout. Every command is a composable pipeline stage — pipe search results into fetch, fetch into synthesize, or chain all three with `--summary`.
