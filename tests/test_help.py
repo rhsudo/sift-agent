@@ -1,48 +1,65 @@
+import re
+
 from typer.testing import CliRunner
 
 from sift.cli import app
 
 
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def _help(args):
+    """Invoke the CLI and return (exit_code, ANSI-stripped stdout).
+
+    Typer renders help via Rich, which styles option names so the leading
+    dash is emitted as a separate ANSI span (e.g. ``--engines`` becomes
+    ``\\x1b[1;36m-\\x1b[0m\\x1b[1;36m-engines\\x1b[0m``). Stripping the escape
+    codes lets us assert on the plain option text.
+    """
+    r = CliRunner().invoke(app, args)
+    return r.exit_code, _ANSI.sub("", r.stdout)
+
+
 def test_root_help():
-    r = CliRunner().invoke(app, ["--help"])
-    assert r.exit_code == 0
-    assert "Usage:" in r.stdout
-    assert "search" in r.stdout
+    code, out = _help(["--help"])
+    assert code == 0
+    assert "Usage:" in out
+    assert "search" in out
 
 
 def test_search_help():
-    r = CliRunner().invoke(app, ["search", "--help"])
-    assert r.exit_code == 0
-    assert "--engines" in r.stdout
-    assert "--pretty" not in r.stdout
-    assert "--summary" in r.stdout
-    assert "--allow" in r.stdout
-    assert "--block" in r.stdout
-    assert "--cache-ttl" in r.stdout
+    code, out = _help(["search", "--help"])
+    assert code == 0
+    assert "--engines" in out
+    assert "--pretty" not in out
+    assert "--summary" in out
+    assert "--allow" in out
+    assert "--block" in out
+    assert "--cache-ttl" in out
 
 
 def test_synthesize_help():
-    r = CliRunner().invoke(app, ["synthesize", "--help"])
-    assert r.exit_code == 0
-    assert "--llm-host" in r.stdout
-    assert "--llm-model" in r.stdout
+    code, out = _help(["synthesize", "--help"])
+    assert code == 0
+    assert "--llm-host" in out
+    assert "--llm-model" in out
 
 
 def test_describe_help():
-    r = CliRunner().invoke(app, ["describe", "--help"])
-    assert r.exit_code == 0
-    assert "--vlm" in r.stdout
-    assert "--max-bytes" in r.stdout
+    code, out = _help(["describe", "--help"])
+    assert code == 0
+    assert "--vlm" in out
+    assert "--max-bytes" in out
 
 
 def test_fetch_help():
-    r = CliRunner().invoke(app, ["fetch", "--help"])
-    assert r.exit_code == 0
-    assert "--prompt" in r.stdout
+    code, out = _help(["fetch", "--help"])
+    assert code == 0
+    assert "--prompt" in out
 
 
 def test_cache_help():
-    r = CliRunner().invoke(app, ["cache", "--help"])
-    assert r.exit_code == 0
-    assert "stats" in r.stdout
-    assert "clear" in r.stdout
+    code, out = _help(["cache", "--help"])
+    assert code == 0
+    assert "stats" in out
+    assert "clear" in out

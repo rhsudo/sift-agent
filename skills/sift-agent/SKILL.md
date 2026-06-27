@@ -15,7 +15,8 @@ description: |
   content extraction, web scraping, crawling, LLM synthesis of search results,
   image description via VLM, or SearXNG — even if they don't explicitly name "sift-agent".
 compatibility: |
-  Requires `uv`, Python >=3.12, and the sift-agent project checkout.
+  Requires `uv`, Python >=3.12. No prior installation needed —
+  invoke directly with `uv run --project <skill-dir> sift-agent <command>`.
   All output is JSON to stdout; logs go to a rotating file.
 ---
 
@@ -34,24 +35,28 @@ compatibility: |
 ## Quick start
 
 ```sh
-# Search the web
-sift-agent search "your query"
+# Search the web (no installation needed)
+uv run --project skills/sift-agent sift-agent search "your query"
 
 # Search and fetch full page content
-sift-agent search "query" --fetch --fetch-top 5
+uv run --project skills/sift-agent sift-agent search "query" --fetch --fetch-top 5
 
 # Chain search → fetch → LLM synthesis
-sift-agent search "query" --summary
+uv run --project skills/sift-agent sift-agent search "query" --summary
 
 # Fetch pages from URLs
-sift-agent fetch https://example.com
+uv run --project skills/sift-agent sift-agent fetch https://example.com
 
 # Pipe search into fetch into synthesize
-sift-agent search "query" | sift-agent fetch | sift-agent synthesize "your question"
+uv run --project skills/sift-agent sift-agent search "query" | \
+  uv run --project skills/sift-agent sift-agent fetch | \
+  uv run --project skills/sift-agent sift-agent synthesize "your question"
 
 # Describe an image via VLM
-sift-agent describe ./photo.jpg --vlm
+uv run --project skills/sift-agent sift-agent describe ./photo.jpg --vlm
 ```
+
+**First run note:** The first invocation creates the virtual environment and installs all dependencies, which takes ~30-60 seconds. Subsequent runs are fast. See [references/lifecycle.md](references/lifecycle.md) for details.
 
 ## Command tree
 
@@ -140,3 +145,4 @@ For detailed documentation on each subsystem, see:
 - **[references/commands.md](references/commands.md)** — Full command reference: all flags, options, usage examples
 - **[references/schemas.md](references/schemas.md)** — JSON output schemas for every command
 - **[references/install.md](references/install.md)** — Installation, dev setup, environment variables
+- **[references/lifecycle.md](references/lifecycle.md)** — Skill lifecycle: first run, updates, venv management, troubleshooting

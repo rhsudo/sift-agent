@@ -1,6 +1,6 @@
 # sift-agent
 
-A Typer-based command-line interface that runs **SearXNG** searches and
+A command-line interface that runs **SearXNG** searches and
 **crawl4ai** page-fetches **in-process** and prints LLM-friendly JSON to
 stdout. Search the web, then sift the readable text out of the results —
 all from one shell pipeline.
@@ -11,32 +11,34 @@ all from one shell pipeline.
   `$XDG_STATE_HOME/sift/sift.log`); stdout is reserved for
   the result.
 
-> **Authoritative spec:** [`SPEC.md`](./SPEC.md) is the system-of-record.
-> This README is a user-facing summary; if they disagree, SPEC.md wins
-> and the README is wrong. Any change to command surface, JSON schemas,
-> exit codes, or boundaries must update SPEC.md in the same PR.
-
 ## Install
 
-From a local checkout (the supported path while `searxng` and `crawl4ai`
-are pinned as sibling editable sources):
+### As a skill (recommended)
+
+Install via the `npx skills` ecosystem:
 
 ```sh
-cd sift-agent
-./install.sh                           # → ~/.local/bin/sift-agent (default)
-./install.sh ~/bin/sift-agent           # or a custom target
+npx skills add /path/to/sift-agent --skill sift-agent
 ```
 
-`install.sh` runs `uv sync` to build the project venv and drops a thin
-wrapper on your PATH that delegates to `uv run --project <repo>`. Edits to
-`src/sift/*.py` take effect on the next invocation — no reinstall step.
+The skill directory is self-contained: source, dependencies, and docs
+co-located. No separate install step needed.
 
-If you'd rather not install on PATH, you can always invoke through uv:
+### Direct invocation (no installation)
+
+Run directly with `uv`:
 
 ```sh
-cd sift-agent && uv sync
-uv run sift-agent --help
+# From the repo root
+uv run --project skills/sift-agent sift-agent --help
+
+# Or from the skill directory
+cd skills/sift-agent
+uv run --project . sift-agent --help
 ```
+
+**First run:** Creates `.venv/` and installs all dependencies (~30-60s).
+Subsequent runs are fast. See [skill references](skills/sift-agent/references/lifecycle.md) for details.
 
 `uv tool install -e .` is **not** recommended for this stack: it doesn't
 honor the project's `[tool.uv].override-dependencies` or
@@ -51,16 +53,8 @@ Specifically:
   missing build deps via `[tool.uv.extra-build-dependencies]`. `uv tool
   install` skips that section and the build blows up.
 
-The wrapper-script approach sidesteps both by reusing the project's
-already-correct `uv sync` environment.
-
-For a hermetic dev loop without installing on PATH:
-
-```sh
-cd sift-agent
-uv sync
-uv run sift-agent --help
-```
+The `uv run --project` approach sidesteps both by reusing the project's
+already-correct `uv.lock` environment.
 
 ## Usage
 
@@ -325,7 +319,7 @@ location follows the XDG Base Directory spec:
 ## Smoke test
 
 ```sh
-uv run sift-agent search "site:wikipedia.org Linux" --engines wikipedia \
+uv run --project skills/sift-agent sift-agent search "site:wikipedia.org Linux" --engines wikipedia \
   | jq '.results | length'   # → ≥ 1
 ```
 

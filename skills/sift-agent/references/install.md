@@ -4,58 +4,62 @@
 
 - **Python >= 3.12**
 - **uv >= 0.11.3** — install from https://astral.sh/uv
-- **Git** — for cloning the repo and pinned sub-dependencies
+- **npx skills** — for skill management (comes with Node.js/npm)
 
 ## Installation
 
-### From a local checkout (recommended)
+### Install as a skill (recommended)
 
 ```sh
-cd sift-agent
-./install.sh                           # → ~/.local/bin/sift-agent (default)
-./install.sh ~/bin/sift-agent           # or a custom target path
+# From a local path
+npx skills add /path/to/sift-agent --skill sift-agent
+
+# From a GitHub repo
+npx skills add https://github.com/<user>/sift-agent --skill sift-agent
 ```
 
-`install.sh` runs `uv sync` to build the project venv and drops a thin wrapper script on PATH that delegates to `uv run --project <repo>`. Edits to `src/sift/*.py` take effect on the next invocation — no reinstall step.
+The skill directory is self-contained: it includes source code, dependencies (`pyproject.toml` + `uv.lock`), and documentation. No separate install step is needed.
 
-### Via uv tool (from a public repo — once published)
+### Direct invocation (no installation)
 
 ```sh
-uv tool install git+https://<repo-url>
+# From the skill directory
+cd skills/sift-agent
+uv run --project . sift-agent search "query"
+
+# Or specify the path directly
+uv run --project skills/sift-agent sift-agent search "query"
 ```
 
-**Not recommended for this stack:** `uv tool install -e .` doesn't honor `[tool.uv].override-dependencies` or `[tool.uv.extra-build-dependencies]`, both of which are load-bearing here (see below).
-
-### Without installing on PATH
-
-```sh
-cd sift-agent
-uv sync
-uv run sift-agent --help
-```
+**First run:** Creates `.venv/` and installs all dependencies (~30-60 seconds). Subsequent runs are fast. See [lifecycle.md](lifecycle.md) for details.
 
 ## Project structure
 
 ```
-sift-agent/
-├── src/sift/
-│   ├── cli.py           # Typer entry point (all commands)
-│   ├── runner.py        # In-process SearXNG search
-│   ├── engines.py       # Engine resolution from settings.yml
-│   ├── fetcher.py       # In-process crawl4ai page fetch
-│   ├── serialize.py     # JSON serialization
-│   ├── llm.py           # OpenAI-compatible LLM/VLM calls
-│   ├── llm_config.py    # LLMConfig dataclass
-│   ├── synthesize.py    # Search/fetch synthesis
-│   ├── images.py        # Image source resolution
-│   ├── inputs.py        # stdin URL resolution
-│   ├── cache.py         # On-disk cache
-│   ├── bootstrap.py     # Logging + settings init
-│   ├── data/settings.yml  # Bundled SearXNG settings
-├── tests/               # Pytest test suite
-├── pyproject.toml       # Project config, deps, build
-├── uv.lock              # Locked dependency versions
-└── install.sh           # Wrapper installer
+skills/sift-agent/
+├── SKILL.md                    # Skill entry point
+├── references/
+│   ├── commands.md             # Full command reference
+│   ├── schemas.md              # JSON output schemas
+│   ├── install.md              # This file
+│   └── lifecycle.md            # Skill lifecycle management
+├── src/sift/                   # Source code
+│   ├── cli.py                  # Typer entry point (all commands)
+│   ├── runner.py               # In-process SearXNG search
+│   ├── engines.py              # Engine resolution from settings.yml
+│   ├── fetcher.py              # In-process crawl4ai page fetch
+│   ├── serialize.py            # JSON serialization
+│   ├── llm.py                  # OpenAI-compatible LLM/VLM calls
+│   ├── llm_config.py           # LLMConfig dataclass
+│   ├── synthesize.py           # Search/fetch synthesis
+│   ├── images.py               # Image source resolution
+│   ├── inputs.py               # stdin URL resolution
+│   ├── cache.py                # On-disk cache
+│   ├── bootstrap.py            # Logging + settings init
+│   └── data/settings.yml       # Bundled SearXNG settings
+├── pyproject.toml              # Distributable project config
+├── uv.lock                     # Locked dependency versions
+└── .gitignore                  # Excludes .venv/, __pycache__, etc.
 ```
 
 ## Environment variables
@@ -77,45 +81,22 @@ sift-agent/
 | `SEARXNG_SETTINGS_PATH` | bootstrap | Override settings.yml path |
 | `XDG_STATE_HOME` | bootstrap | Default log file location |
 | `XDG_CACHE_HOME` | cache | Default cache location |
-
-## Why `uv tool install` doesn't work here
-
-Two dependency issues prevent `uv tool install -e .` from working:
-
-1. **lxml version conflict:** `crawl4ai` pins `lxml~=5.3` but `searxng` pins `lxml==6.1.1`. The project workspace overrides `lxml==6.1.1` via `[tool.uv].override-dependencies`. `uv tool install` skips this override.
-
-2. **Missing build dependencies:** `searxng`'s build process imports `msgspec`, but `msgspec` isn't in `searxng`'s `build-system.requires`. The project adds missing build deps via `[tool.uv.extra-build-dependencies]`. `uv tool install` skips this section.
-
-The wrapper-script approach (`install.sh`) sidesteps both by reusing the project's already-correct `uv sync` environment.
-
-## Editable development
-
-Since sift-agent pins `searxng` and `crawl4ai` as editable sibling sources (in `[tool.uv.sources]`), you can edit either dependency and see changes immediately:
-
-```sh
-# Edit searxng code
-vim ../searxng/searx/search/__init__.py
-
-# Edit crawl4ai code
-vim ../crawl4ai/crawl4ai/async_webcrawler.py
-
-# Changes take effect on next `sift-agent` invocation — no rebuild needed
-```
+| `UV_PROJECT_ENVIRONMENT` | uv | Custom venv location (see lifecycle.md) |
 
 ## Testing
 
 ```sh
 # All mocked tests (no live network, no browser)
-uv run pytest
+uv run --project skills/sift-agent pytest
 
 # Live crawl test (requires crawl4ai browser bundle)
-SEARXNG_CLI_LIVE_CRAWL=1 uv run pytest -k live
+SEARXNG_CLI_LIVE_CRAWL=1 uv run --project skills/sift-agent pytest -k live
 
 # Live LLM test (requires configured SIFT_LLM_* env vars)
-SIFT_LIVE_LLM=1 uv run pytest -k live_llm
+SIFT_LIVE_LLM=1 uv run --project skills/sift-agent pytest -k live_llm
 
 # All tests including live
-SEARXNG_CLI_LIVE_CRAWL=1 SIFT_LIVE_LLM=1 uv run pytest
+SEARXNG_CLI_LIVE_CRAWL=1 SIFT_LIVE_LLM=1 uv run --project skills/sift-agent pytest
 ```
 
 ## Logging

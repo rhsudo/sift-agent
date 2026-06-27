@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills" / "sift-agent" / "src"))
 
 import pytest
 
-DATA = Path(__file__).resolve().parents[1] / "src" / "sift" / "data" / "settings.yml"
+DATA = Path(__file__).resolve().parents[1] / "skills" / "sift-agent" / "src" / "sift" / "data" / "settings.yml"
 
 
 @pytest.fixture(autouse=True)
