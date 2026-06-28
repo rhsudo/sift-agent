@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
-from sift import images
+from sift_agent import images
 
 
 # 1x1 PNG (red pixel)

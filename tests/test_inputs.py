@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import io
 
-from sift import inputs
+from sift_agent import inputs
 
 
 def _stdin(text: str) -> io.StringIO:

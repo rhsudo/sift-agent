@@ -7,6 +7,14 @@ wheels/
 *.egg-info
 
 # Virtual environments
-.venv
-goals
-!skills
+.venv/
+
+# Test artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+
+# OS / editor junk
+.DS_Store
+*.swp
+*.swo

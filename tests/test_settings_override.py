@@ -41,7 +41,7 @@ def test_explicit_settings_path(tmp_path):
 
     code = (
         f"from pathlib import Path\n"
-        f"from sift.bootstrap import bootstrap\n"
+        f"from sift_agent.bootstrap import bootstrap\n"
         f"bootstrap(settings_path=Path({str(cfg)!r}), log_file=Path({str(log)!r}))\n"
         f"import searx\n"
         f"print(searx.settings['general']['instance_name'])\n"

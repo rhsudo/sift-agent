@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from sift import runner
+from sift_agent import runner
 
 
 def test_allow_suffix():

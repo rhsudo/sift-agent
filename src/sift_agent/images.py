@@ -74,7 +74,7 @@ def _from_data_url(s: str, max_bytes: int) -> tuple[bytes, str]:
 def _from_http(s: str, max_bytes: int) -> tuple[bytes, str]:
     import urllib.request
 
-    req = urllib.request.Request(s, headers={"User-Agent": "sift"})
+    req = urllib.request.Request(s, headers={"User-Agent": "sift_agent"})
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
             data = resp.read(max_bytes + 1)

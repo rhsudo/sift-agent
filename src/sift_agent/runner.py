@@ -10,7 +10,7 @@ import flask
 from . import engines as _engines
 from . import serialize
 
-logger = logging.getLogger("sift")
+logger = logging.getLogger("sift_agent")
 _init_lock = threading.Lock()
 _initialised = False
 
@@ -33,7 +33,7 @@ def _initialize_once() -> None:
         _initialised = True
 
 
-_flask_app = flask.Flask("sift")
+_flask_app = flask.Flask("sift_agent")
 
 
 def run_search(

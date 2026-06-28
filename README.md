@@ -1,249 +1,240 @@
 # sift-agent
 
-A command-line interface that runs **SearXNG** searches and
-**crawl4ai** page-fetches **in-process** and prints LLM-friendly JSON to
-stdout. Search the web, then sift the readable text out of the results —
-all from one shell pipeline.
+An **MCP server** that runs **SearXNG** searches and **crawl4ai**
+page-fetches **in-process**, exposing two tools — `search` and `fetch` — to
+an LLM agent host over **stdio** (default) or **Streamable HTTP**. It launches
+Chromium once and reuses it across every call.
 
-- No Flask server, no port bound, no Redis, no multi-user state.
+- No Flask server, no Redis, no multi-user state; the server holds one warm
+  browser for its process lifetime.
 - Bundled minimal `settings.yml` with the default-enabled engines.
-- All logs are written to a rotating file (default
-  `$XDG_STATE_HOME/sift/sift.log`); stdout is reserved for
-  the result.
+- All logs go to a rotating file / stderr; under stdio, stdout carries only
+  MCP JSON-RPC.
 
-## Install
+The server has no shell or skill surface: an agent host reaches it only over
+MCP. The tool schemas are derived from the typed handler signatures in
+`src/sift_agent/mcp_server.py`, and the behavioural contract (fail-loud
+precheck, stdout purity, warm-browser reuse) is pinned by the test suite — so
+the code and `tests/` are the source of truth, not a separate spec document.
 
-### As a skill (recommended)
+## Get the code
 
-Install via the `npx skills` ecosystem:
-
-```sh
-npx skills add /path/to/sift-agent --skill sift-agent
-```
-
-The skill directory is self-contained: source, dependencies, and docs
-co-located. No separate install step needed.
-
-### Direct invocation (no installation)
-
-Run directly with `uv`:
+There is no PyPI release. Both launch paths below build from a local clone of
+this (private) repository, so clone it first — the package lives at the repo
+root:
 
 ```sh
-# From the repo root
-uv run --project skills/sift-agent sift-agent --help
-
-# Or from the skill directory
-cd skills/sift-agent
-uv run --project . sift-agent --help
+git clone <repo-url> sift-agent
+cd sift-agent
 ```
 
-**First run:** Creates `.venv/` and installs all dependencies (~30-60s).
-Subsequent runs are fast. See [skill references](skills/sift-agent/references/lifecycle.md) for details.
+All subsequent commands are run from that repo root.
 
-`uv tool install -e .` is **not** recommended for this stack: it doesn't
-honor the project's `[tool.uv].override-dependencies` or
-`[tool.uv.extra-build-dependencies]`, both of which are load-bearing here.
-Specifically:
+## Run as an MCP server
 
-- `crawl4ai` pins `lxml<6` and `searxng` pins `lxml==6.1.1`. The project
-  workspace overrides `lxml==6.1.1`; without that override the resolver
-  fails.
-- `searxng`'s build process imports `msgspec`, but `msgspec` isn't in
-  `searxng`'s `build-system.requires`. The project workspace adds the
-  missing build deps via `[tool.uv.extra-build-dependencies]`. `uv tool
-  install` skips that section and the build blows up.
+The server is the product surface. Two launch paths:
 
-The `uv run --project` approach sidesteps both by reusing the project's
-already-correct `uv.lock` environment.
+### A. Container (primary — for the HTTP / gateway path)
 
-## Usage
+`uv tool install` cannot build the git-based `searxng` dependency (it skips
+the project's `[tool.uv.extra-build-dependencies]`). The container sidesteps
+that entirely: it builds with `uv sync` in project context — where those build
+deps *are* honored — and bakes the provisioned Chromium into the image, so
+nothing (searxng source or browser) ever lands on the host.
 
 ```sh
-sift-agent search "your query"
-sift-agent search "linux" --engines duckduckgo,wikipedia
-sift-agent search "linux" --category it --page 2
+# Build (context is the repo root) and run the Streamable HTTP endpoint
+docker build -t sift-agent .
+docker run --rm -p 8000:8000 sift-agent
+# -> MCP endpoint at http://127.0.0.1:8000/mcp
 ```
 
-### All options
+The endpoint is **unauthenticated**. Keep it on loopback / a trusted network
+and front it with a gateway (e.g. litellm) that owns auth. Point the gateway
+at the `/mcp` URL:
 
-| Flag | Default | Notes |
-| --- | --- | --- |
-| `--engines a,b,c` | (all enabled for category) | comma-separated engine names |
-| `--category general` | `general` | must match a category in settings |
-| `--page 1` | `1` | |
-| `--lang all` | `all` | BCP-47-ish; `all`/`auto` accepted |
-| `--safesearch 0` | `0` | `0`, `1`, `2` |
-| `--timeout 5.0` | (engine default) | hard limit in seconds |
-| `--settings PATH` | bundled `data/settings.yml` | overrides `$SEARXNG_SETTINGS_PATH` |
-| `--log-file PATH` | `$XDG_STATE_HOME/sift/sift.log` | rotated, 1 MB × 3 |
-| `--verbose` | off | raises file log level to DEBUG |
+```yaml
+# litellm config.yaml
+mcp_servers:
+  sift_agent:
+    url: "http://127.0.0.1:8000/mcp"
+    transport: "http"   # modern Streamable HTTP (not the deprecated HTTP+SSE)
+```
 
-## JSON output schema
+Override the bind/port without rebuilding by replacing the command:
+
+```sh
+docker run --rm -p 9000:9000 sift-agent \
+  serve --transport http --host 0.0.0.0 --port 9000
+```
+
+### B. Local stdio (for an agent host that spawns the process)
+
+For a client (opencode, pi, …) that launches the server itself, run it from the
+clone via `uv run` — same project context, so searxng builds and no global
+install is needed. First provision the browser once with `sift-agent setup`:
+
+```sh
+uv run sift-agent setup
+```
+
+Then add an `mcpServers` entry that spawns the server over stdio. The agent
+host may launch from any working directory, so point `--project` at the
+absolute path of the clone:
 
 ```jsonc
 {
-  "query": "linux",
-  "engines_used": ["wikipedia"],
-  "results": [
-    {
-      "title": "Linux",
-      "url": "https://en.wikipedia.org/wiki/Linux",
-      "content": "Linux is a family of open-source Unix-like operating systems...",
-      "engine": "wikipedia",
-      "score": 1.0,
-      "category": "general"
+  "mcpServers": {
+    "sift-agent": {
+      "command": "uv",
+      "args": ["run", "--project", "/abs/path/to/sift-agent",
+               "sift-agent", "serve"]
     }
-  ],
-  "answers": [],
-  "infoboxes": [],
-  "suggestions": [],
-  "corrections": [],
-  "unresponsive_engines": [
-    { "engine": "name", "error_type": "timeout" }
-  ],
-  "number_of_results": 1,
-  "elapsed_seconds": 0.84
+  }
 }
 ```
 
-Empty collections are always present as `[]` — never omitted, never `null`.
+## CLI
 
-## `fetch` — full-text via crawl4ai
+The single entry point is `sift-agent` (a thin argparse launcher — no Typer,
+no subcommands beyond the two below). Full surface:
 
-`sift-agent fetch` runs result URLs through [crawl4ai](https://github.com/unclecode/crawl4ai)
-**in-process** (no Docker, no port) and returns the readable page body
-("fit markdown") for each URL.
+| Command | What it does |
+| --- | --- |
+| `sift-agent serve` | Start the MCP server (default transport: stdio) |
+| `sift-agent serve --transport http --host <h> --port <p> --path /mcp` | Bind a Streamable HTTP endpoint |
+| `sift-agent setup` | Install the Chromium browser required by crawl4ai (idempotent) |
 
-```sh
-# URLs as args
-sift-agent fetch https://en.wikipedia.org/wiki/Linux
-
-# URL list on stdin (blank lines and `# comments` are ignored)
-echo "https://example.com" | sift-agent fetch
-
-# Pipe straight from a search
-sift-agent search "linux" --engines wikipedia | sift-agent fetch
-```
-
-When stdin is the JSON output of `search`, the original `title`, `engine`,
-`score`, `category`, and `content` (snippet) fields flow through alongside
-the new `markdown` and `filter` fields per result.
-
-### Inline fetch on `search`
-
-```sh
-sift-agent search "linux" --engines wikipedia --fetch --fetch-top 3
-```
-
-Embeds `markdown` and `filter` directly into the existing `results[]`. Items
-beyond `--fetch-top` get `markdown: null`. A top-level `fetch_errors[]` is
-always added when `--fetch` is set.
-
-### `fetch` options
+`serve` flags:
 
 | Flag | Default | Notes |
 | --- | --- | --- |
-| `--concurrency N` | `5` | parallel fetches |
-| `--timeout SECONDS` | `20.0` | per-URL timeout |
-| `--filter {fit,raw,bm25}` | `fit` | `fit` = PruningContentFilter (readability) |
-| `--query STR` | _(none)_ | required for `bm25`; for `search --fetch` defaults to the search query |
-| `--log-file PATH` | `$XDG_STATE_HOME/sift/sift.log` | rotated, 1 MB × 3 |
-| `--verbose` | off | raises file log level to DEBUG |
+| `--transport {stdio,http,streamable-http}` | `stdio` | `http` is an alias for `streamable-http` |
+| `--host` | `127.0.0.1` | Bind host for the HTTP transport |
+| `--port` | `8000` | Bind port for the HTTP transport |
+| `--path` | `/mcp` | Streamable HTTP request path |
 
-A **hard cap of 100 URLs per invocation** is enforced. Exceeding it exits
-non-zero with a usage error — crawl4ai is not imported in that case.
+## MCP tools
 
-### `fetch` JSON output schema
+The server exposes exactly two tools. The authoritative input/output schemas
+are the typed handler signatures in `src/sift_agent/mcp_server.py` (FastMCP
+derives the JSON schema from them); quick reference:
 
-```jsonc
-{
-  "results": [
-    {
-      "url": "https://example.com",
-      "markdown": "# Example Domain\n...",
-      "filter": "fit"
-      // plus title/engine/score/category/content when piped from `search`
-    }
-  ],
-  "fetch_errors": [
-    { "url": "...", "error_type": "timeout", "message": "timed out" }
-  ],
-  "elapsed_seconds": 1.23
-}
-```
+### `search(query, …) → dict`
 
+In-process SearXNG search. Optional: `engines`, `category`, `page`, `lang`,
+`safesearch`, `timeout`, `allow` / `block` (domain suffix filters),
+`fetch=true` (also fetch markdown for the top results), `fetch_top`,
+`fetch_concurrency`, `fetch_timeout`, `fetch_filter {fit,raw,bm25}`,
+`fetch_query`, `cache_ttl`, `no_cache`.
+
+The sync search call is offloaded to a worker thread so the event loop is
+never blocked. Bad input (unknown engine, etc.) surfaces as an MCP tool
+error; the server stays up.
+
+### `fetch(urls, …) → dict`
+
+In-process crawl4ai page fetch over the warm browser. `urls` is a list
+(hard cap 100). Optional: `concurrency`, `timeout`, `filter {fit,raw,bm25}`,
+`query` (required for `bm25`).
+
+Result shape: `results[]` (per-URL `url`, `markdown`, `filter`), top-level
+`fetch_errors[]` (`url`, `error_type`, `message`), and `elapsed_seconds`.
 `error_type` is one of `timeout`, `http_error`, `network`, `filter_failed`,
 `invalid_url`.
 
-### `fetch` exit codes
+## Install
 
-- `0` — at least one URL produced markdown
-- `1` — every URL failed
-- `2` — no URLs supplied, hard cap exceeded, or invalid filter/query combo
-- `3` — `crawl4ai` package not importable
+### Prerequisites
 
-`search --fetch` never demotes the exit code on fetch failures; failed URLs
-appear in `fetch_errors[]`.
+- [`uv`](https://docs.astral.sh/uv/) (provides the `uv_build` backend and
+  resolves the git-pinned `searxng` dependency).
+- `git` (needed to fetch `searxng @ git+…`).
+- For the container path: Docker.
 
-### Live smoke (requires crawl4ai browser bundle)
+Clone the repo (see [Get the code](#get-the-code)), then choose a path:
 
-```sh
-SEARXNG_CLI_LIVE_CRAWL=1 uv run pytest -k live
-```
+- **Container (primary):** see
+  [Run as an MCP server § A](#a-container-primary--for-the-http--gateway-path).
+  The image is the supported distribution.
+- **Local stdio (spawners / development):** see
+  [Run as an MCP server § B](#b-local-stdio-for-an-agent-host-that-spawns-the-process).
 
-### `search --allow / --block` — domain filters
-
-Repeatable. Suffix-match against the URL host (so `wikipedia.org` matches
-`en.wikipedia.org` but **not** `notwikipedia.org`):
+Run the server in the foreground for debugging:
 
 ```sh
-sift-agent search "python releases" --allow python.org --allow wikipedia.org
-sift-agent search "open source" --block reddit.com --block twitter.com
+uv run sift-agent serve
+# or
+uv run sift-agent serve --transport http
 ```
 
-`--allow` is applied first (inclusion); `--block` then excludes from the
-result.
+### Why not `uv tool install`?
 
-### Cache
+`uv tool install` does not honor the project's
+`[tool.uv.extra-build-dependencies]`, so it cannot build the git-pinned
+`searxng` dependency. The container path uses `uv sync` in project context
+where the block **is** honored; the local-stdio path does the same via
+`uv run` from the clone. Both are explicit, which is why there is no install
+script — `uv run sift-agent setup` is the whole install.
 
-sift-agent maintains an on-disk cache at `$XDG_CACHE_HOME/sift/`. `search`
-responses are cached by default; pass `--no-cache` to bypass, `--cache-ttl 0`
-to keep entries forever, or use the `cache` subcommand:
+## Architecture
+
+```mermaid
+flowchart TB
+    subgraph Host["Host (stdio) or Container (HTTP)"]
+        CLI["sift-agent serve / setup (argparse)"]
+    end
+
+    subgraph MCP["MCP server (mcp_server.py)"]
+        TOOLS["search / fetch tools"]
+        LIFE["Lifespan: SearxNG init + warm AsyncWebCrawler"]
+    end
+
+    subgraph Core["In-process core"]
+        RUN["runner.py — SearXNG search"]
+        FETCH["fetcher.py — crawl4ai Fetcher"]
+        CACHE["cache.py — on-disk sha256 JSON"]
+    end
+
+    CLI --> TOOLS
+    TOOLS --> LIFE
+    LIFE --> FETCH
+    TOOLS --> RUN
+    TOOLS --> CACHE
+    RUN --> CACHE
+```
+
+Key principles:
+
+- **One process, one warm browser** — the lifespan opens `AsyncWebCrawler`
+  once and reuses it across every `fetch` call.
+- **Transport-agnostic tools** — the same `search` and `fetch` tool bodies
+  back both stdio and Streamable HTTP. The transport only changes how
+  `mcp.run` is called.
+- **Logging never on stdout under stdio** — JSON-RPC owns stdout; logs go to
+  `$XDG_STATE_HOME/sift_agent/sift_agent.log` and stderr.
+- **Lazy imports** — `crawl4ai` and `searx` are imported only when needed;
+  the lifespan is what actually touches them.
+
+## Test
 
 ```sh
-sift-agent cache stats          # { "root": "...", "entries": 12, "bytes": 48213 }
-sift-agent cache clear          # { "removed": 12 }
+uv run pytest
 ```
 
-## Exit codes
+The suite covers the reusable core, the MCP tools, the HTTP transport
+end-to-end (uvicorn + in-process MCP client), the browser precheck + setup
+command, and the warm-crawler reuse.
 
-| Code | Meaning |
-| --- | --- |
-| `0` | success (even if `results` is empty) |
-| `1` | user error (unknown engine, bad flag, malformed query) |
-| `2` | internal error (initialization failed, all engines unresponsive) |
+## Troubleshooting
 
-## Log file
-
-All logs from `searx.*` and `sift` are routed to a rotating file
-handler so that **stdout stays a single JSON document**. The default
-location follows the XDG Base Directory spec:
-`$XDG_STATE_HOME/sift/sift.log`, falling back to
-`~/.local/state/sift/sift.log`. Override with `--log-file`.
-
-## Smoke test
-
-```sh
-uv run --project skills/sift-agent sift-agent search "site:wikipedia.org Linux" --engines wikipedia \
-  | jq '.results | length'   # → ≥ 1
-```
-
-## Non-goals
-
-- **Not a server.** Never binds a port, never imports `searx.webapp`.
-- **Not multi-user.** No request context, no preferences, no plugin storage.
-- **Not a SearXNG fork.** Pins `searxng` as a dependency; if upstream
-  renames an engine or changes the result-container API, update the pin.
+- **`ImportError: cannot import name 'etree' from 'lxml'`** — a stale venv built
+  against the wrong lxml. searxng pins `lxml==6.1.1` and crawl4ai pins `~=5.3`;
+  `pyproject.toml` forces `6.1.1` via `override-dependencies`. Rebuild the venv:
+  `rm -rf .venv && uv run sift-agent --help`.
+- **First agent spawn is slow / times out** — the first `uv run` compiles
+  searxng (~30–60s, ~645MB venv). Run `uv run sift-agent setup` once after
+  cloning to pre-warm it, then spawns are near-instant.
 
 ## License
 

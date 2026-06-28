@@ -13,14 +13,14 @@ import sys
 from importlib import resources
 from pathlib import Path
 
-DEFAULT_SETTINGS = resources.files("sift") / "data" / "settings.yml"
+DEFAULT_SETTINGS = resources.files("sift_agent") / "data" / "settings.yml"
 
 RESOLVED_LOG_FILE: Path | None = None
 
 
 def _default_log_file() -> Path:
     base = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
-    return Path(base) / "sift" / "sift.log"
+    return Path(base) / "sift_agent" / "sift_agent.log"
 
 
 def _resolve_settings(explicit: Path | None) -> Path:
@@ -69,7 +69,7 @@ def bootstrap(
     level = logging.DEBUG if verbose else logging.WARNING
     root.setLevel(level)
     logging.getLogger("searx").setLevel(level)
-    logging.getLogger("sift").setLevel(level)
+    logging.getLogger("sift_agent").setLevel(level)
     logging.getLogger("crawl4ai").setLevel(level)
 
     global RESOLVED_LOG_FILE

@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-log = logging.getLogger("sift.fetcher")
+log = logging.getLogger("sift_agent.fetcher")
 
 FilterName = Literal["fit", "raw", "bm25"]
 ErrorType = Literal[
@@ -148,7 +148,12 @@ async def _fetch_one(
     return FetchedResult(url=url, markdown=text or None, filter=filter_name)
 
 
-async def _run(urls: list[str], opts: FetchOptions) -> FetchOutcome:
+async def _run(
+    urls: list[str],
+    opts: FetchOptions,
+    *,
+    crawler_factory=None,
+) -> FetchOutcome:
     try:
         from crawl4ai import (
             AsyncWebCrawler,
@@ -195,7 +200,13 @@ async def _run(urls: list[str], opts: FetchOptions) -> FetchOutcome:
     loop = asyncio.get_event_loop()
     start = loop.time()
 
-    async with AsyncWebCrawler(config=browser_cfg, logger=crawl_logger) as crawler:
+    if crawler_factory is None:
+        crawler_cm: object = AsyncWebCrawler(
+            config=browser_cfg, logger=crawl_logger
+        )
+    else:
+        crawler_cm = crawler_factory()
+    async with crawler_cm as crawler:
         tasks = [
             _fetch_one(
                 crawler, crawler_run_config, u, opts.filter, opts.timeout, sem,
@@ -223,3 +234,71 @@ def fetch_urls(urls: list[str], opts: FetchOptions) -> FetchOutcome:
     without leaking asyncio details.
     """
     return asyncio.run(_run(urls, opts))
+
+
+class Fetcher:
+    """Long-lived crawl4ai holder for the MCP server lifespan.
+
+    Enters one `AsyncWebCrawler` and reuses it across many `fetch()` calls.
+    Use as an async context manager:
+
+        async with Fetcher() as f:
+            out1 = await f.fetch(urls1, opts)
+            out2 = await f.fetch(urls2, opts)
+
+    The browser is launched on `__aenter__` and closed on `__aexit__`.
+    """
+
+    def __init__(self, log_file: Path | None = None) -> None:
+        self._log_file = log_file
+        self._crawler = None  # type: ignore[assignment]
+
+    async def __aenter__(self) -> "Fetcher":
+        from crawl4ai import AsyncWebCrawler, BrowserConfig
+        from crawl4ai.async_logger import AsyncLogger
+
+        crawl_logger = AsyncLogger(
+            log_file=str(self._log_file) if self._log_file else None,
+            verbose=False,
+        )
+        self._crawler = AsyncWebCrawler(
+            config=BrowserConfig(headless=True, verbose=False),
+            logger=crawl_logger,
+        )
+        await self._crawler.__aenter__()
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb) -> None:
+        if self._crawler is not None:
+            await self._crawler.__aexit__(exc_type, exc, tb)
+            self._crawler = None
+
+    async def fetch(
+        self, urls: list[str], opts: FetchOptions
+    ) -> FetchOutcome:
+        """Fetch markdown for each URL, reusing the held browser.
+
+        Each call uses its own per-call `CrawlerRunConfig`/semaphore, but
+        the underlying browser process is shared across calls.
+        """
+        if self._crawler is None:
+            raise RuntimeError("Fetcher used outside of `async with`")
+        return await _run(
+            urls, opts, crawler_factory=lambda: _ReuseCrawler(self._crawler)
+        )
+
+
+class _ReuseCrawler:
+    """Adapter that lets `_run` treat a pre-entered `AsyncWebCrawler` as an
+    async context manager. The held crawler is already entered, so entering
+    this object is a no-op and exiting returns False (no exception swallow).
+    """
+
+    def __init__(self, crawler) -> None:
+        self._crawler = crawler
+
+    async def __aenter__(self):
+        return self._crawler
+
+    async def __aexit__(self, exc_type, exc, tb):
+        return False

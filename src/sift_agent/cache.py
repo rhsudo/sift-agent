@@ -17,7 +17,7 @@ from typing import Any
 
 def cache_root() -> Path:
     base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
-    return Path(base) / "sift"
+    return Path(base) / "sift_agent"
 
 
 def _prefix_dir(prefix: str) -> Path:
