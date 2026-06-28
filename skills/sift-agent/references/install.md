@@ -49,10 +49,6 @@ skills/sift-agent/
 │   ├── engines.py              # Engine resolution from settings.yml
 │   ├── fetcher.py              # In-process crawl4ai page fetch
 │   ├── serialize.py            # JSON serialization
-│   ├── llm.py                  # OpenAI-compatible LLM/VLM calls
-│   ├── llm_config.py           # LLMConfig dataclass
-│   ├── synthesize.py           # Search/fetch synthesis
-│   ├── images.py               # Image source resolution
 │   ├── inputs.py               # stdin URL resolution
 │   ├── cache.py                # On-disk cache
 │   ├── bootstrap.py            # Logging + settings init
@@ -64,17 +60,9 @@ skills/sift-agent/
 
 ## Environment variables
 
-### LLM configuration
-
-| Variable | Required by | Notes |
-|----------|-------------|-------|
-| `SIFT_LLM_HOST` | synthesize, describe, --summary, --prompt | OpenAI-compatible base URL |
-| `SIFT_LLM_APIKEY` | Same as above | Use `unused` or `-` for local endpoints |
-| `SIFT_LLM_MODEL` | Same as above | Model identifier |
-| `SIFT_VLM=1` | describe | Assert vision capability |
-| `SIFT_LLM_TIMEOUT` | (optional) | Default 3600s (1 hour) |
-
-### Other
+sift-agent reads only non-LLM environment variables. LLM-related
+environment variables (`SIFT_LLM_*`, `SIFT_VLM`) are no longer
+consulted and may be left set without effect.
 
 | Variable | Used by | Notes |
 |----------|---------|-------|
@@ -91,12 +79,6 @@ uv run --project skills/sift-agent pytest
 
 # Live crawl test (requires crawl4ai browser bundle)
 SEARXNG_CLI_LIVE_CRAWL=1 uv run --project skills/sift-agent pytest -k live
-
-# Live LLM test (requires configured SIFT_LLM_* env vars)
-SIFT_LIVE_LLM=1 uv run --project skills/sift-agent pytest -k live_llm
-
-# All tests including live
-SEARXNG_CLI_LIVE_CRAWL=1 SIFT_LIVE_LLM=1 uv run --project skills/sift-agent pytest
 ```
 
 ## Logging

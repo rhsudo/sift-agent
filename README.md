@@ -145,8 +145,8 @@ always added when `--fetch` is set.
 | --- | --- | --- |
 | `--concurrency N` | `5` | parallel fetches |
 | `--timeout SECONDS` | `20.0` | per-URL timeout |
-| `--filter {fit,raw,bm25,llm}` | `fit` | `fit` = PruningContentFilter (readability) |
-| `--query STR` | _(none)_ | required for `bm25`/`llm`; for `search --fetch` defaults to the search query |
+| `--filter {fit,raw,bm25}` | `fit` | `fit` = PruningContentFilter (readability) |
+| `--query STR` | _(none)_ | required for `bm25`; for `search --fetch` defaults to the search query |
 | `--log-file PATH` | `$XDG_STATE_HOME/sift/sift.log` | rotated, 1 MB × 3 |
 | `--verbose` | off | raises file log level to DEBUG |
 
@@ -191,53 +191,6 @@ appear in `fetch_errors[]`.
 SEARXNG_CLI_LIVE_CRAWL=1 uv run pytest -k live
 ```
 
-## LLM features
-
-Every LLM-touching command takes the same flag bundle (with `SIFT_LLM_*` env
-vars as fallbacks):
-
-| Flag | Env var | Notes |
-| --- | --- | --- |
-| `--llm-host URL` | `SIFT_LLM_HOST` | OpenAI-compatible base URL, e.g. `http://localhost:11434/v1` |
-| `--llm-apikey KEY` | `SIFT_LLM_APIKEY` | use `-` for local endpoints that don't authenticate |
-| `--llm-model NAME` | `SIFT_LLM_MODEL` | model identifier the endpoint exposes |
-| `--vlm` | `SIFT_VLM=1` | per-invocation assertion that the configured model has vision; required by `describe` |
-
-LLM failures are **soft** for `search --summary` and `sift-agent synthesize`: the
-search/fetch payload is still emitted, with `summary: null` and a
-`llm_error` string. Exit code is `0`. `sift-agent describe` likewise exits `0` on
-LLM failure with `success: false`. Hard exit code `2` is reserved for
-missing/invalid LLM config.
-
-### `synthesize` — cited summary from piped sources
-
-```sh
-sift-agent search "linux kernel scheduler" --fetch --fetch-top 5 \
-  | sift-agent synthesize "explain the CFS scheduler"
-```
-
-Reads search-JSON **or** fetch-JSON on stdin. When only `content` (snippet)
-is present, the output carries `snippet_only: true` so callers can see the
-model was working from synopses.
-
-```jsonc
-{
-  "query": "explain the CFS scheduler",
-  "summary": "The CFS scheduler ... [1] ... [2] ...",
-  "source_count": 5,
-  "snippet_only": false,
-  "model": "llama3:8b"
-}
-```
-
-### `search --summary` — one-shot search → fetch → synthesize
-
-```sh
-sift-agent search "what is HTTP/3" --summary
-```
-
-Chains the same pipeline in a single invocation. Same LLM flags as above.
-
 ### `search --allow / --block` — domain filters
 
 Repeatable. Suffix-match against the URL host (so `wikipedia.org` matches
@@ -250,44 +203,6 @@ sift-agent search "open source" --block reddit.com --block twitter.com
 
 `--allow` is applied first (inclusion); `--block` then excludes from the
 result.
-
-### `fetch --prompt` — per-page LLM pass
-
-After crawl4ai produces page markdown, run an additional LLM pass over each
-result. Raw `markdown` is preserved; the LLM's output is attached as
-`processed_markdown`:
-
-```sh
-sift-agent fetch https://example.com/article --prompt "extract author, date, key claims"
-```
-
-This is **independent** of `--filter llm`: the filter shapes what
-crawl4ai extracts; `--prompt` runs after extraction on whatever markdown
-came out.
-
-### `describe` — image description via VLM
-
-```sh
-sift-agent describe ./photo.jpg --vlm
-sift-agent describe "data:image/png;base64,..." --vlm
-sift-agent describe "https://example.com/img.png" --vlm
-sift-agent describe "<base64 string>" --vlm
-```
-
-Accepts a file path, http(s) URL, data URL, or raw base64. Format validation
-is via magic bytes (PNG, JPEG, GIF, WebP). A 10 MB default cap is enforced
-(`--max-bytes`).
-
-```jsonc
-{
-  "source": "./photo.jpg",
-  "mime": "image/jpeg",
-  "bytes": 124513,
-  "success": true,
-  "description": "A close-up of a red bicycle...",
-  "model": "qwen2.5vl:7b"
-}
-```
 
 ### Cache
 

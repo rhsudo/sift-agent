@@ -46,19 +46,6 @@ Additional fields on each result:
 
 Unfetched results get `"markdown": null, "filter": null`. A top-level `fetch_errors[]` is always present when `--fetch` is used.
 
-### With `--summary`
-
-```jsonc
-{
-  // ... standard search + fetch fields
-  "summary": "The CFS scheduler ... [1] ... [2] ...",
-  "model": "llama3:8b",
-  "llm_error": null  // or string if LLM failed
-}
-```
-
-When LLM fails: `"summary": null, "llm_error": "LLM not configured: missing --llm-host (or SIFT_LLM_HOST)"`
-
 ---
 
 ## sift-agent fetch output
@@ -85,72 +72,8 @@ When LLM fails: `"summary": null, "llm_error": "LLM not configured: missing --ll
 }
 ```
 
-### With `--prompt`
-
-```jsonc
-{
-  "results": [
-    {
-      "url": "https://example.com",
-      "markdown": "# Example Domain\n...",
-      "filter": "fit",
-      "processed_markdown": "Author: ...\nDate: ...\nKey claims: ...",
-      "llm_error": null
-    }
-  ],
-  "fetch_errors": [],
-  "elapsed_seconds": 1.23
-}
-```
-
 **Notes:**
-- `processed_markdown` only present when `--prompt` is used
-- `llm_error` only present when the per-page LLM pass failed
 - `error_type`: one of `timeout`, `http_error`, `network`, `filter_failed`, `invalid_url`
-
----
-
-## sift-agent synthesize output
-
-```jsonc
-{
-  "query": "explain the CFS scheduler",
-  "summary": "The CFS scheduler ... [1] ... [2] ...",
-  "source_count": 5,
-  "snippet_only": false,
-  "model": "llama3:8b"
-}
-```
-
-**Notes:**
-- `snippet_only: true` when no fetched content was available (only search snippets)
-- On LLM failure: `"summary": null, "llm_error": "..."` — exit code is still 0
-- When piped sources had fetch errors: `"source_errors": [{"url": "...", "error": "..."}]`
-
----
-
-## sift-agent describe output
-
-```jsonc
-{
-  "source": "./photo.jpg",
-  "mime": "image/jpeg",
-  "bytes": 124513,
-  "success": true,
-  "description": "A close-up of a red bicycle...",
-  "model": "qwen2.5vl:7b"
-}
-```
-
-On failure:
-
-```jsonc
-{
-  "source": "./photo.jpg",
-  "success": false,
-  "error": "unrecognized image format (expected PNG/JPEG/GIF/WebP)"
-}
-```
 
 ---
 

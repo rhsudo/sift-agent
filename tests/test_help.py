@@ -32,30 +32,20 @@ def test_search_help():
     assert code == 0
     assert "--engines" in out
     assert "--pretty" not in out
-    assert "--summary" in out
     assert "--allow" in out
     assert "--block" in out
     assert "--cache-ttl" in out
-
-
-def test_synthesize_help():
-    code, out = _help(["synthesize", "--help"])
-    assert code == 0
-    assert "--llm-host" in out
-    assert "--llm-model" in out
-
-
-def test_describe_help():
-    code, out = _help(["describe", "--help"])
-    assert code == 0
-    assert "--vlm" in out
-    assert "--max-bytes" in out
+    # LLM-related flags must not appear in `search --help`.
+    for bad in ("--summary", "--llm-host", "--llm-apikey", "--llm-model", "--vlm"):
+        assert bad not in out, f"search help unexpectedly contains {bad}"
 
 
 def test_fetch_help():
     code, out = _help(["fetch", "--help"])
     assert code == 0
-    assert "--prompt" in out
+    # LLM-related flags must not appear in `fetch --help`.
+    for bad in ("--prompt", "--llm-host", "--llm-apikey", "--llm-model", "--vlm"):
+        assert bad not in out, f"fetch help unexpectedly contains {bad}"
 
 
 def test_cache_help():
@@ -63,3 +53,31 @@ def test_cache_help():
     assert code == 0
     assert "stats" in out
     assert "clear" in out
+
+
+def test_synthesize_command_unknown():
+    """`synthesize` is no longer a top-level command."""
+    r = CliRunner().invoke(app, ["synthesize", "--help"])
+    assert r.exit_code != 0
+    assert "No such command" in (r.output + (r.stderr or ""))
+
+
+def test_describe_command_unknown():
+    """`describe` is no longer a top-level command."""
+    r = CliRunner().invoke(app, ["describe", "--help"])
+    assert r.exit_code != 0
+    assert "No such command" in (r.output + (r.stderr or ""))
+
+
+def test_llm_flags_rejected_by_search():
+    """LLM flags on `search` should be rejected as unknown options."""
+    for flag in ("--llm-host", "--llm-apikey", "--llm-model", "--vlm", "--summary"):
+        r = CliRunner().invoke(app, ["search", "q", flag])
+        assert r.exit_code != 0, f"{flag} unexpectedly accepted by search"
+
+
+def test_llm_flags_rejected_by_fetch():
+    """LLM flags on `fetch` should be rejected as unknown options."""
+    for flag in ("--llm-host", "--llm-apikey", "--llm-model", "--vlm", "--prompt"):
+        r = CliRunner().invoke(app, ["fetch", "https://x.example", flag])
+        assert r.exit_code != 0, f"{flag} unexpectedly accepted by fetch"

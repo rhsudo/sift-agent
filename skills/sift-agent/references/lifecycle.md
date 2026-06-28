@@ -154,16 +154,10 @@ uv run --project skills/sift-agent sift-agent cache clear
 
 | Variable | Purpose | Default |
 |----------|---------|---------|
-| `SIFT_LLM_HOST` | OpenAI-compatible LLM base URL | `http://localhost:11434/v1` |
-| `SIFT_LLM_APIKEY` | API key for LLM endpoint | `ollama` |
-| `SIFT_LLM_MODEL` | Model identifier for synthesis | `qwen2.5:3b` |
-| `SIFT_VLM` | Enable vision-language model (set to `1`) | unset |
 | `UV_PROJECT_ENVIRONMENT` | Custom venv location | `.venv/` in skill dir |
+| `SEARXNG_SETTINGS_PATH` | Override settings.yml path | bundled `data/settings.yml` |
+| `XDG_STATE_HOME` | Log file location | `~/.local/state` |
+| `XDG_CACHE_HOME` | Cache location | `~/.cache` |
 
-Set via shell or command invocation:
-```sh
-SIFT_LLM_HOST=https://api.openai.com/v1 \
-SIFT_LLM_APIKEY=sk-... \
-SIFT_LLM_MODEL=gpt-4o \
-uv run --project skills/sift-agent sift-agent search "query" --summary
-```
+sift-agent no longer reads any LLM-related environment variables
+(`SIFT_LLM_*`, `SIFT_VLM`); they are ignored if set.

@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 
 log = logging.getLogger("sift.fetcher")
 
-FilterName = Literal["fit", "raw", "bm25", "llm"]
+FilterName = Literal["fit", "raw", "bm25"]
 ErrorType = Literal[
     "timeout", "http_error", "network", "filter_failed", "invalid_url"
 ]
@@ -29,14 +29,6 @@ class FetchOptions:
     timeout: float = 20.0
     concurrency: int = 5
     log_file: Path | None = None
-    # LLM filter knobs (only used when filter == "llm")
-    llm_provider: str | None = None
-    llm_api_key: str | None = None
-    llm_base_url: str | None = None
-    llm_temperature: float | None = None
-    # Post-extraction LLM pass (independent of `--filter llm`).
-    prompt: str | None = None
-    llm_config: "object | None" = None  # sift.llm_config.LLMConfig
 
 
 @dataclass
@@ -44,8 +36,6 @@ class FetchedResult:
     url: str
     markdown: str | None
     filter: FilterName
-    processed_markdown: str | None = None
-    llm_error: str | None = None
 
 
 @dataclass
@@ -92,7 +82,6 @@ def _build_markdown_generator(opts: FetchOptions):
     from crawl4ai.content_filter_strategy import (
         PruningContentFilter,
         BM25ContentFilter,
-        LLMContentFilter,
     )
 
     if opts.filter == "fit":
@@ -102,26 +91,6 @@ def _build_markdown_generator(opts: FetchOptions):
             raise ValueError("--filter bm25 requires --query")
         return DefaultMarkdownGenerator(
             content_filter=BM25ContentFilter(user_query=opts.query)
-        )
-    if opts.filter == "llm":
-        if not opts.query:
-            raise ValueError("--filter llm requires --query")
-        if not opts.llm_provider:
-            raise ValueError(
-                "--filter llm requires CRAWL4AI_LLM_PROVIDER (or --llm-provider)"
-            )
-        from crawl4ai import LLMConfig
-
-        return DefaultMarkdownGenerator(
-            content_filter=LLMContentFilter(
-                llm_config=LLMConfig(
-                    provider=opts.llm_provider,
-                    api_token=opts.llm_api_key,
-                    temperature=opts.llm_temperature,
-                    base_url=opts.llm_base_url,
-                ),
-                instruction=opts.query,
-            )
         )
     raise ValueError(f"unknown filter: {opts.filter}")
 
@@ -147,8 +116,6 @@ async def _fetch_one(
     filter_name: FilterName,
     timeout: float,
     sem: asyncio.Semaphore,
-    prompt: str | None = None,
-    llm_config=None,
 ) -> FetchedResult | FetchError:
     async with sem:
         try:
@@ -178,17 +145,7 @@ async def _fetch_one(
             url=url, error_type="filter_failed", message=str(exc) or "no markdown"
         )
 
-    result = FetchedResult(url=url, markdown=text or None, filter=filter_name)
-
-    if prompt and llm_config is not None and result.markdown:
-        from . import llm as _llm
-
-        processed, err = await _llm.process_page_content(
-            result.markdown, llm_config, prompt
-        )
-        result.processed_markdown = processed
-        result.llm_error = err
-    return result
+    return FetchedResult(url=url, markdown=text or None, filter=filter_name)
 
 
 async def _run(urls: list[str], opts: FetchOptions) -> FetchOutcome:
@@ -219,7 +176,7 @@ async def _run(urls: list[str], opts: FetchOptions) -> FetchOutcome:
     if not queued:
         return FetchOutcome(results=[], errors=errors, elapsed_seconds=0.0)
 
-    # ValueError (bad filter/query/llm config) propagates to the CLI.
+    # ValueError (bad filter/query) propagates to the CLI.
     md_gen = _build_markdown_generator(opts)
 
     crawler_run_config = CrawlerRunConfig(
@@ -242,7 +199,6 @@ async def _run(urls: list[str], opts: FetchOptions) -> FetchOutcome:
         tasks = [
             _fetch_one(
                 crawler, crawler_run_config, u, opts.filter, opts.timeout, sem,
-                prompt=opts.prompt, llm_config=opts.llm_config,
             )
             for u in queued
         ]
