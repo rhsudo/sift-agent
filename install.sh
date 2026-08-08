@@ -94,5 +94,36 @@ case ":$PATH:" in
     ;;
 esac
 
-info "done — add to your MCP client as:"
-printf '  { "mcpServers": { "sift-agent": { "command": "%s/sift-agent", "args": ["serve"] } } }\n' "$TOOL_BIN"
+# ── Pi MCP registration ───────────────────────────────────────────────────────
+# Register sift-agent as an MCP server for the Pi coding agent (pi) so agents
+# get in-process search without a remote SearXNG server. Only touches Pi's own
+# config (not the shared ~/.config/mcp/mcp.json, so Claude/Cursor are unaffected).
+
+PI_DIR="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
+if [ -d "$PI_DIR" ]; then
+  info "registering sift-agent with Pi at $PI_DIR/mcp.json"
+  "$PYTHON" - "$PI_DIR/mcp.json" "$TOOL_BIN/sift-agent" <<'PY' || die "could not register with Pi"
+import json, os, sys
+path, binpath = sys.argv[1], sys.argv[2]
+data = {}
+if os.path.exists(path):
+    try:
+        data = json.load(open(path))
+    except Exception:
+        data = {}
+data.setdefault("mcpServers", {})["sift-agent"] = {
+    "command": binpath,
+    "args": ["serve"],
+}
+tmp = path + ".tmp"
+json.dump(data, open(tmp, "w"), indent=2)
+os.replace(tmp, path)
+print("  ✓ sift-agent registered for Pi")
+PY
+  ok "restart Pi or run /reload to load the sift-agent tools"
+else
+  ok "Pi not detected ($PI_DIR missing) — skipping MCP registration"
+  printf '  add manually: { "mcpServers": { "sift-agent": { "command": "%s", "args": ["serve"] } } }\n' "$TOOL_BIN/sift-agent"
+fi
+
+info "done — sift-agent installed at $TOOL_BIN/sift-agent"

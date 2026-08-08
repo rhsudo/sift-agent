@@ -155,7 +155,10 @@ curl -LsSf https://raw.githubusercontent.com/rhsudo/sift-agent/main/install.sh |
 ```
 
 Requires an SSH deploy key for the private repo and network for Chromium.
-Then point your MCP client at the installed binary:
+If Pi is installed, the script also registers sift-agent in Pi's own MCP
+config (`<pi agent dir>/mcp.json`) — the shared `~/.config/mcp/mcp.json` is
+left untouched, so Claude/Cursor are unaffected. Restart Pi or run `/reload`
+after installing. Then point your MCP client at the installed binary:
 
 ```jsonc
 { "mcpServers": { "sift-agent": { "command": "/path/to/.local/bin/sift-agent", "args": ["serve"] } } }
