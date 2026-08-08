@@ -145,6 +145,33 @@ Result shape: `results[]` (per-URL `url`, `markdown`, `filter`), top-level
 
 ## Install
 
+### A. One-liner (private forge, primary)
+
+Installs the pinned commit into `$XDG_DATA_HOME/sift-agent`, symlinks
+`~/.local/bin/sift-agent`, and provisions Chromium:
+
+```sh
+curl -LsSf https://raw.githubusercontent.com/rhsudo/sift-agent/main/install.sh | bash
+```
+
+Requires an SSH deploy key for the private repo and network for Chromium.
+Then point your MCP client at the installed binary:
+
+```jsonc
+{ "mcpServers": { "sift-agent": { "command": "/path/to/.local/bin/sift-agent", "args": ["serve"] } } }
+```
+
+### B. From a local clone
+
+Same as above but you build from the clone you already have — useful when
+editing the code:
+
+```sh
+uv sync --no-dev
+uv run sift-agent setup
+uv run sift-agent serve
+```
+
 ### Prerequisites
 
 - [`uv`](https://docs.astral.sh/uv/) (provides the `uv_build` backend and
